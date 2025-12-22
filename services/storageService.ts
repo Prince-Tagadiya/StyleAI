@@ -1,15 +1,17 @@
 
 import { ClothingItem, UserProfile, StyleGender } from '../types';
-import { db, collection, addDoc, getDocs, doc, setDoc, getDoc, updateDoc, deleteDoc, query, where, orderBy } from './firebase';
-import { googleDriveService } from './googleDriveService';
+import { db, collection, addDoc, getDocs, doc, setDoc, getDoc, updateDoc, deleteDoc, query, where, orderBy, storage, ref, uploadString, getDownloadURL } from './firebase';
 
 export const storageService = {
-  // Now uploads to Google Drive instead of Firebase Storage
+  // Now uploads to Firebase Storage
   uploadImage: async (userId: string, base64: string, itemId: string): Promise<string> => {
     try {
-      return await googleDriveService.uploadImage(base64, itemId);
+      const storageRef = ref(storage, `users/${userId}/${itemId}.jpg`);
+      await uploadString(storageRef, base64, 'data_url');
+      const downloadURL = await getDownloadURL(storageRef);
+      return downloadURL;
     } catch (e) {
-      console.error("Google Drive Upload Failed", e);
+      console.error("Firebase Storage Upload Failed", e);
       throw e;
     }
   },

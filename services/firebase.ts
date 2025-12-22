@@ -25,6 +25,10 @@ googleProvider.setCustomParameters({
   access_type: 'offline'
 });
 
+import { getStorage, ref, uploadString, getDownloadURL } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-storage.js";
+
+export const storage = getStorage(app);
+
 export { 
   signInWithPopup, 
   signInWithRedirect,
@@ -42,5 +46,8 @@ export {
   query, 
   where, 
   orderBy,
-  GoogleAuthProvider
+  GoogleAuthProvider,
+  ref,
+  uploadString,
+  getDownloadURL
 };
