@@ -74,7 +74,13 @@ const AddItem: React.FC<AddItemProps> = ({ onAdd, onClose }) => {
     try {
       for (const item of detectedItems) {
         // 1. Create a "Studio Shot" using AI
-        const enhancedBase64 = await puterService.studiofyImage(originalImage!);
+        const description = `${item.color} ${item.subCategory} (${item.category})`;
+        let enhancedBase64 = originalImage!; // Fallback
+        try {
+             enhancedBase64 = await puterService.studiofyImage(description);
+        } catch (err) {
+             console.warn("Studio generation failed, using original", err);
+        }
         
         // 2. Upload the enhanced image to Firebase Storage (Cloud Folder)
         const cloudImageUrl = await storageService.uploadImage(userId, enhancedBase64, item.id!);

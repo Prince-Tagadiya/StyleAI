@@ -27,10 +27,23 @@ export const puterService = {
     }
   },
 
-  studiofyImage: async (base64Image: string): Promise<string> => {
-    // Puter currently doesn't expose a dedicated background removal tool in the free tier standard chat
-    // We will return the original image to avoid breaking the flow
-    return base64Image; 
+  studiofyImage: async (description: string): Promise<string> => {
+    if (!window.puter) {
+         // Fallback if Puter not loaded
+         return '';
+    }
+
+    try {
+        const img = await window.puter.ai.generateImage({
+            prompt: `Professional product photography of ${description}, isolated on clean soft grey background, studio lighting, 4k, highly detailed`,
+            size: "1024x1024"
+        });
+        return img.src;
+    } catch (e) {
+        console.error("Puter Generation Error", e);
+        // Return empty or throw, AddItem will handle it
+        throw new Error("Failed to generate studio image");
+    }
   },
 
   getOutfitSuggestion: async (
