@@ -2,7 +2,7 @@
 import React, { useState, useRef } from 'react';
 import { Camera, Upload, X, Loader2, Sparkles, Wand2, Check, Edit2, Trash2, ChevronRight } from 'lucide-react';
 import { Button, Card } from './UI';
-import { geminiService } from '../services/geminiService';
+import { puterService } from '../services/puterService';
 import { storageService } from '../services/storageService';
 import { auth } from '../services/firebase';
 import { ClothingItem, Category } from '../types';
@@ -36,7 +36,7 @@ const AddItem: React.FC<AddItemProps> = ({ onAdd, onClose }) => {
     setLoading(true);
     setStatus('analyzing');
     try {
-      const results = await geminiService.analyzeClothingItems(base64);
+      const results = await puterService.analyzeClothingItems(base64);
       setDetectedItems(results.map(item => ({
         ...item,
         id: Math.random().toString(36).substr(2, 9),
@@ -74,7 +74,7 @@ const AddItem: React.FC<AddItemProps> = ({ onAdd, onClose }) => {
     try {
       for (const item of detectedItems) {
         // 1. Create a "Studio Shot" using AI
-        const enhancedBase64 = await geminiService.studiofyImage(originalImage!);
+        const enhancedBase64 = await puterService.studiofyImage(originalImage!);
         
         // 2. Upload the enhanced image to Firebase Storage (Cloud Folder)
         const cloudImageUrl = await storageService.uploadImage(userId, enhancedBase64, item.id!);

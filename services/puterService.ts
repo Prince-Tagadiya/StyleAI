@@ -1,6 +1,38 @@
 import { ClothingItem, UserProfile, WeatherData, OutfitSuggestion } from "../types";
 
 export const puterService = {
+  analyzeClothingItems: async (base64Image: string): Promise<Partial<ClothingItem>[]> => {
+    if (!window.puter) {
+        throw new Error("Puter.js is not loaded");
+    }
+
+    // Puter Chat with Image
+    // Note: Puter.js v2 chat accepts image in messages array
+    const prompt = "Analyze this image. Detect individual clothing items. For each item, return a JSON object with: category (Top, Bottom, Outerwear, Footwear, Accessory), subCategory (e.g. 'Slim Fit Jeans'), color, fabric, seasons (array), and styles (array). Return an array of these objects.";
+
+    try {
+        const response = await window.puter.ai.chat(prompt, { image: base64Image });
+        
+        const text = typeof response === 'string' ? response : (response?.message?.content || JSON.stringify(response));
+        const jsonMatch = text.match(/\[[\s\S]*\]/);
+        
+        if (jsonMatch) {
+            return JSON.parse(jsonMatch[0]);
+        }
+        return JSON.parse(text);
+    } catch (e) {
+        console.error("Puter Vision Error", e);
+        // Fallback or retry? 
+        throw new Error("Failed to analyze image with Puter.");
+    }
+  },
+
+  studiofyImage: async (base64Image: string): Promise<string> => {
+    // Puter currently doesn't expose a dedicated background removal tool in the free tier standard chat
+    // We will return the original image to avoid breaking the flow
+    return base64Image; 
+  },
+
   getOutfitSuggestion: async (
     items: ClothingItem[],
     weather: WeatherData,
