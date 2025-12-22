@@ -6,42 +6,62 @@ export const puterService = {
         throw new Error("Puter.js is not loaded");
     }
 
-    // Puter Chat with Image
-    // Note: Puter.js v2 chat accepts image in messages array
-    const prompt = "Analyze this image. Detect individual clothing items. For each item, return a JSON object with: category (Top, Bottom, Outerwear, Footwear, Accessory), subCategory (e.g. 'Slim Fit Jeans'), color, fabric, seasons (array), and styles (array). Return an array of these objects.";
+    const prompt = `Analyze this image. Detect ALL distinct clothing items (e.g. shirt, pants, shoes, hat) separately. 
+    For each item, return a JSON object with: 
+    - category (Top, Bottom, Outerwear, Footwear, Accessory) 
+    - subCategory (e.g. 'Blue Denim Jeans')
+    - color 
+    - fabric 
+    - seasons (array) 
+    - styles (array)
+    
+    Return ONLY a raw JSON array. Do not use markdown formatting.`;
 
     try {
         const response = await window.puter.ai.chat(prompt, { image: base64Image });
         
         const text = typeof response === 'string' ? response : (response?.message?.content || JSON.stringify(response));
-        const jsonMatch = text.match(/\[[\s\S]*\]/);
         
-        if (jsonMatch) {
-            return JSON.parse(jsonMatch[0]);
+        // Robust JSON extraction: Find first [ and last ]
+        const start = text.indexOf('[');
+        const end = text.lastIndexOf(']');
+        
+        if (start !== -1 && end !== -1) {
+            const jsonStr = text.substring(start, end + 1);
+            return JSON.parse(jsonStr);
         }
-        return JSON.parse(text);
+        
+        throw new Error("No JSON array found in response");
     } catch (e) {
         console.error("Puter Vision Error", e);
-        // Fallback or retry? 
-        throw new Error("Failed to analyze image with Puter.");
+        throw new Error("Failed to analyze image. Please try again.");
     }
   },
 
   studiofyImage: async (description: string): Promise<string> => {
-    if (!window.puter) {
-         // Fallback if Puter not loaded
-         return '';
-    }
+    if (!window.puter) return '';
 
     try {
-        const img = await window.puter.ai.generateImage({
-            prompt: `Remove the background completely. Isolate only the primary clothing item (${description}). Place it on a pure, soft neutral light grey background. Enhance lighting to make it look like a professional studio product photograph for a high-end luxury boutique. The final result should be only the item and the clean background.`,
-            size: "1024x1024"
-        });
-        return img.src;
+        // Try standard V2 method first, fallback to chat if needed (though chat doesn't gen images usually)
+        // Note: The user's snippet used generateImage. We'll try strictly that, but safeguard it.
+        const prompt = `Product photography of ${description}. White background. High fashion studio quality. Minimalist.`;
+        
+        // Some versions of Puter JS use txt2img, some generateImage.
+        const anyPuter = window.puter as any;
+        const generator = anyPuter.ai.generateImage || anyPuter.ai.txt2img;
+        
+        if (typeof generator === 'function') {
+             const img = await generator({
+                prompt: prompt,
+                size: "512x512" 
+            });
+            return img.src;
+        } else {
+            console.error("Puter.js Image Generation function not found on window.puter.ai");
+            throw new Error("Image generation not supported");
+        }
     } catch (e) {
         console.error("Puter Generation Error", e);
-        // Return empty or throw, AddItem will handle it
         throw new Error("Failed to generate studio image");
     }
   },
