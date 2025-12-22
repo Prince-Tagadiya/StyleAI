@@ -46,9 +46,21 @@ const AddItem: React.FC<AddItemProps> = ({ onAdd, onClose }) => {
       })));
       setStatus('review');
     } catch (e) {
-      console.error(e);
-      alert('AI analysis failed. Please try a clearer photo.');
-      setOriginalImage(null);
+      console.warn("AI analysis failed, falling back to manual entry", e);
+      // Fallback: Create one empty item for manual tagging
+      setDetectedItems([{
+        id: Math.random().toString(36).substr(2, 9),
+        imageUrl: base64,
+        category: CATEGORIES[0],
+        subCategory: "New Item",
+        color: "",
+        fabric: "",
+        seasons: [],
+        styles: [],
+        isFavorite: false,
+        createdAt: Date.now()
+      }]);
+      setStatus('review');
     } finally {
       setLoading(false);
     }
