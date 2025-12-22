@@ -31,10 +31,20 @@ export const puterService = {
             return JSON.parse(jsonStr);
         }
         
-        throw new Error("No JSON array found in response");
+        // Retry: sometimes it returns just the object if only 1 item
+        const startObj = text.indexOf('{');
+        const endObj = text.lastIndexOf('}');
+        if (startObj !== -1 && endObj !== -1) {
+            const jsonStr = text.substring(startObj, endObj + 1);
+            const obj = JSON.parse(jsonStr);
+            return Array.isArray(obj) ? obj : [obj];
+        }
+
+        console.error("Raw AI Response:", text);
+        throw new Error("No JSON found in response");
     } catch (e) {
         console.error("Puter Vision Error", e);
-        throw new Error("Failed to analyze image. Please try again.");
+        throw e;
     }
   },
 
@@ -42,24 +52,24 @@ export const puterService = {
     if (!window.puter) return '';
 
     try {
-        // Try standard V2 method first, fallback to chat if needed (though chat doesn't gen images usually)
-        // Note: The user's snippet used generateImage. We'll try strictly that, but safeguard it.
-        const prompt = `Product photography of ${description}. White background. High fashion studio quality. Minimalist.`;
+        const prompt = `Remove the background completely. Isolate only the primary clothing item (${description}). Place it on a pure, soft neutral light grey background. Enhance lighting to make it look like a professional studio product photograph for a high-end luxury boutique. The final result should be only the item and the clean background.`;
         
-        // Some versions of Puter JS use txt2img, some generateImage.
+        // Use txt2img directly if available (common in v2)
+        // or generateImage
         const anyPuter = window.puter as any;
-        const generator = anyPuter.ai.generateImage || anyPuter.ai.txt2img;
         
-        if (typeof generator === 'function') {
-             const img = await generator({
+        if (anyPuter.ai.txt2img) {
+            const img = await anyPuter.ai.txt2img(prompt);
+            return img.src; // txt2img usually returns an Image object
+        } else if (anyPuter.ai.generateImage) {
+             const img = await anyPuter.ai.generateImage({
                 prompt: prompt,
                 size: "512x512" 
             });
             return img.src;
-        } else {
-            console.error("Puter.js Image Generation function not found on window.puter.ai");
-            throw new Error("Image generation not supported");
         }
+        
+        throw new Error("Puter image generation not available");
     } catch (e) {
         console.error("Puter Generation Error", e);
         throw new Error("Failed to generate studio image");
