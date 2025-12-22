@@ -6,38 +6,72 @@ export const puterService = {
         throw new Error("Puter.js is not loaded");
     }
 
-    const prompt = `Analyze this image. Detect ALL distinct clothing items (e.g. shirt, pants, shoes, hat) separately. 
-    For each item, return a JSON object with: 
-    - category (Top, Bottom, Outerwear, Footwear, Accessory) 
-    - subCategory (e.g. 'Blue Denim Jeans')
-    - color 
-    - fabric 
-    - seasons (array) 
-    - styles (array)
-    
-    Return ONLY a raw JSON array. Do not use markdown formatting.`;
+    const prompt = `You are an image analysis system.
+
+TASK:
+Analyze the uploaded clothing image and extract clothing items.
+
+RULES (STRICT):
+- Respond with ONLY a valid JSON array.
+- Do NOT include markdown.
+- Do NOT include explanations.
+- Do NOT include text before or after JSON.
+- Do NOT wrap in \`\`\` or quotes.
+- If no clothing is detected, return an empty array [].
+
+JSON FORMAT (must match exactly):
+[
+  {
+    "type": "Top | Bottom | Outerwear | Footwear | Accessory",
+    "category": "shirt | t-shirt | jeans | trousers | skirt | dress | shoes | sandals | jacket | hoodie | other",
+    "color": "primary color",
+    "pattern": "solid | striped | checked | printed | other",
+    "season": ["summer", "winter", "all"],
+    "confidence": 0.0
+  }
+]
+
+IMPORTANT:
+Return ONLY the JSON array. Nothing else.`;
 
     try {
         const response = await window.puter.ai.chat(prompt, { image: base64Image });
         
         const text = typeof response === 'string' ? response : (response?.message?.content || JSON.stringify(response));
         
-        // Robust JSON extraction: Find first [ and last ]
+        // Robust JSON extraction
         const start = text.indexOf('[');
         const end = text.lastIndexOf(']');
         
         if (start !== -1 && end !== -1) {
             const jsonStr = text.substring(start, end + 1);
-            return JSON.parse(jsonStr);
+            const rawItems = JSON.parse(jsonStr);
+            
+            // Map AI specific format to App internal format
+            return rawItems.map((item: any) => ({
+                category: item.type || 'Top', // Map 'type' to 'category'
+                subCategory: item.category || 'Item', // Map 'category' to 'subCategory'
+                color: item.color || 'Unknown',
+                fabric: item.pattern || 'Standard', // Use pattern as fabric placeholder
+                seasons: item.season || ['All'],
+                styles: []
+            }));
         }
         
-        // Retry: sometimes it returns just the object if only 1 item
+        // Retry for single object
         const startObj = text.indexOf('{');
         const endObj = text.lastIndexOf('}');
         if (startObj !== -1 && endObj !== -1) {
             const jsonStr = text.substring(startObj, endObj + 1);
-            const obj = JSON.parse(jsonStr);
-            return Array.isArray(obj) ? obj : [obj];
+            const item = JSON.parse(jsonStr);
+            return [{
+                category: item.type || 'Top',
+                subCategory: item.category || 'Item',
+                color: item.color || 'Unknown',
+                fabric: item.pattern || 'Standard',
+                seasons: item.season || ['All'],
+                styles: []
+            }];
         }
 
         console.error("Raw AI Response:", text);
