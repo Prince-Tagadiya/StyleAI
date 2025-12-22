@@ -1,0 +1,8 @@
+{
+  "name": "StyleAI - Your Personal AI Stylist",
+  "description": "A high-end, mobile-first outfit planner that uses AI to analyze your wardrobe and suggest coordinated outfits based on local weather.",
+  "requestFramePermissions": [
+    "camera",
+    "geolocation"
+  ]
+}
