@@ -4,7 +4,7 @@ import { Cloud, MapPin, Sparkles, Wind, Droplets, RefreshCcw, Check } from 'luci
 import { Card, SectionTitle, GlassCard } from './UI';
 import { WeatherData, OutfitSuggestion, ClothingItem, UserProfile } from '../types';
 import { weatherService } from '../services/weatherService';
-import { geminiService } from '../services/geminiService';
+import { puterService } from '../services/puterService';
 
 interface PlannerProps {
   items: ClothingItem[];
@@ -27,7 +27,7 @@ const Planner: React.FC<PlannerProps> = ({ items, profile }) => {
       setWeather(w);
       
       if (items.length > 0) {
-        const s = await geminiService.getOutfitSuggestion(items, w, profile);
+        const s = await puterService.getOutfitSuggestion(items, w, profile);
         setSuggestion(s);
       }
     } catch (e) {

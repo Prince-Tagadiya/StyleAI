@@ -127,7 +127,7 @@ const Landing: React.FC<LandingProps> = ({ onComplete }) => {
                         Open Firebase Console <ExternalLink size={12} />
                       </a>
                       <p className="text-[9px] text-rose-400 font-medium text-center italic">
-                        Go to Authentication > Settings > Authorized Domains
+                        Go to Authentication &gt; Settings &gt; Authorized Domains
                       </p>
                     </div>
                   )}

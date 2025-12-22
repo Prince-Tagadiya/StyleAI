@@ -47,3 +47,9 @@ export interface UserProfile {
   styleGender: StyleGender;
   onboarded: boolean;
 }
+
+declare global {
+  interface Window {
+    puter: any;
+  }
+}
