@@ -1,54 +1,98 @@
+import { ClothingItem, UserProfile } from '../types';
 
-import { ClothingItem, UserProfile, StyleGender } from '../types';
-import { db, collection, addDoc, getDocs, doc, setDoc, getDoc, updateDoc, deleteDoc, query, where, orderBy, storage, ref, uploadString, getDownloadURL } from './firebase';
+// Simple IDB wrapper for storing large images and data locally
+const DB_NAME = 'styleai_db';
+const DB_VERSION = 1;
+const STORES = {
+  WARDROBE: 'wardrobe', // For clothing items
+  IMAGES: 'images',     // For base64 images (to keep metadata light)
+  PROFILES: 'profiles'  // For user profiles
+};
+
+const openDB = (): Promise<IDBDatabase> => {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(DB_NAME, DB_VERSION);
+    request.onerror = () => reject(request.error);
+    request.onsuccess = () => resolve(request.result);
+    request.onupgradeneeded = (event) => {
+      const db = (event.target as IDBOpenDBRequest).result;
+      if (!db.objectStoreNames.contains(STORES.WARDROBE)) db.createObjectStore(STORES.WARDROBE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(STORES.IMAGES)) db.createObjectStore(STORES.IMAGES);
+      if (!db.objectStoreNames.contains(STORES.PROFILES)) db.createObjectStore(STORES.PROFILES);
+    };
+  });
+};
+
+const dbAction = async <T>(storeName: string, mode: IDBTransactionMode, callback: (store: IDBObjectStore) => IDBRequest<T> | void): Promise<T> => {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(storeName, mode);
+    const store = transaction.objectStore(storeName);
+    const request = callback(store);
+    
+    transaction.oncomplete = () => resolve((request as IDBRequest<T>)?.result);
+    transaction.onerror = () => reject(transaction.error);
+  });
+};
 
 export const storageService = {
-  // Now uploads to Firebase Storage
+  // Store image in IDB and return a local reference ID
   uploadImage: async (userId: string, base64: string, itemId: string): Promise<string> => {
-    try {
-      const storageRef = ref(storage, `users/${userId}/${itemId}.jpg`);
-      await uploadString(storageRef, base64, 'data_url');
-      const downloadURL = await getDownloadURL(storageRef);
-      return downloadURL;
-    } catch (e) {
-      console.error("Firebase Storage Upload Failed", e);
-      throw e;
-    }
+    await dbAction(STORES.IMAGES, 'readwrite', (store) => store.put(base64, itemId));
+    return itemId; // We use the itemId as the reference to retrieve it later
+  },
+
+  // Retrieve image content
+  getImage: async (imageId: string): Promise<string> => {
+    return await dbAction(STORES.IMAGES, 'readonly', (store) => store.get(imageId));
   },
 
   getItems: async (userId: string): Promise<ClothingItem[]> => {
-    const q = query(
-      collection(db, `users/${userId}/wardrobe`),
-      orderBy('createdAt', 'desc')
-    );
-    const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as ClothingItem));
+    const items = await dbAction<ClothingItem[]>(STORES.WARDROBE, 'readonly', (store) => store.getAll());
+    
+    // Rehydrate images
+    const itemsWithImages = await Promise.all(items.map(async (item) => {
+        // If imageUrl looks like a URL (http/https), keep it. If it's an ID, fetch from IDB.
+        if (item.imageUrl && !item.imageUrl.startsWith('http') && !item.imageUrl.startsWith('data:')) {
+            const base64 = await storageService.getImage(item.imageUrl);
+            return { ...item, imageUrl: base64 || '' };
+        }
+        return item;
+    }));
+
+    return itemsWithImages.sort((a, b) => b.createdAt - a.createdAt);
   },
   
   saveItem: async (userId: string, item: ClothingItem) => {
-    const { id, ...data } = item;
-    await addDoc(collection(db, `users/${userId}/wardrobe`), data);
+    // If imageUrl is a base64 string, separate it? 
+    // For now, logic in AddItem calls uploadImage first, which returns an ID.
+    // So item.imageUrl should already be the ID coming from AddItem if we update AddItem.
+    // However, AddItem currently expects a URL.
+    // We already updated AddItem to handle "Cloud URL". 
+    // In this local version, 'uploadImage' returns the ID, which is stored as 'imageUrl'.
+    // 'getItems' rehydrates it.
+    await dbAction(STORES.WARDROBE, 'readwrite', (store) => store.put(item));
   },
   
   toggleFavorite: async (userId: string, itemId: string, currentStatus: boolean) => {
-    const itemRef = doc(db, `users/${userId}/wardrobe`, itemId);
-    await updateDoc(itemRef, { isFavorite: !currentStatus });
+    const item = await dbAction<ClothingItem>(STORES.WARDROBE, 'readonly', (store) => store.get(itemId));
+    if (item) {
+        item.isFavorite = !currentStatus;
+        await dbAction(STORES.WARDROBE, 'readwrite', (store) => store.put(item));
+    }
   },
   
   deleteItem: async (userId: string, itemId: string) => {
-    await deleteDoc(doc(db, `users/${userId}/wardrobe`, itemId));
+    await dbAction(STORES.WARDROBE, 'readwrite', (store) => store.delete(itemId));
+    // Also delete the image
+    await dbAction(STORES.IMAGES, 'readwrite', (store) => store.delete(itemId));
   },
 
   getProfile: async (userId: string): Promise<UserProfile | null> => {
-    const docRef = doc(db, "users", userId);
-    const docSnap = await getDoc(docRef);
-    if (docSnap.exists()) {
-      return docSnap.data() as UserProfile;
-    }
-    return null;
+    return await dbAction(STORES.PROFILES, 'readonly', (store) => store.get(userId));
   },
 
   saveProfile: async (userId: string, profile: UserProfile) => {
-    await setDoc(doc(db, "users", userId), profile, { merge: true });
+    await dbAction(STORES.PROFILES, 'readwrite', (store) => store.put(profile, userId));
   }
 };
