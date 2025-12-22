@@ -35,7 +35,7 @@ export const puterService = {
 
     try {
         const img = await window.puter.ai.generateImage({
-            prompt: `Professional product photography of ${description}, isolated on clean soft grey background, studio lighting, 4k, highly detailed`,
+            prompt: `Remove the background completely. Isolate only the primary clothing item (${description}). Place it on a pure, soft neutral light grey background. Enhance lighting to make it look like a professional studio product photograph for a high-end luxury boutique. The final result should be only the item and the clean background.`,
             size: "1024x1024"
         });
         return img.src;
