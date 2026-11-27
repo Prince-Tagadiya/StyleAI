@@ -4,7 +4,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRe
 import { getFirestore, collection, addDoc, getDocs, doc, setDoc, getDoc, updateDoc, deleteDoc, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDcDOoBRR6xh_XMnisJEmdltM9e6GXrPE4",
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
   authDomain: "styleai-cb1bc.firebaseapp.com",
   projectId: "styleai-cb1bc",
   storageBucket: "styleai-cb1bc.firebasestorage.app",
